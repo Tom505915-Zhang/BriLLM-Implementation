@@ -3,17 +3,24 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from model import BriLLM
+from tokenizer import SimpleTokenizer
 
-def load_data(filepath):
-    data = []
+def load_data_and_tokenize(filepath, tokenizer):
+    raw_sentences = []
     with open(filepath, 'r') as f:
         for line in f:
-            tokens = list(map(int, line.strip().split()))
-            if len(tokens) > 1:
-                input_sequence = tokens[:-1]
-                target_token = tokens[-1]
-                data.append((input_sequence, target_token))
-    return data
+            raw_sentences.append(line.strip())
+    
+    tokenizer.fit_on_texts(raw_sentences)
+    
+    tokenized_data = []
+    for sentence in raw_sentences:
+        tokens = tokenizer.texts_to_sequences([sentence])[0]
+        if len(tokens) > 1:
+            input_sequence = tokens[:-1]
+            target_token = tokens[-1]
+            tokenized_data.append((input_sequence, target_token))
+    return tokenized_data
 
 # Simplified training function for demonstration
 def train_model(model, data, epochs=10, learning_rate=0.01):
@@ -43,22 +50,28 @@ def train_model(model, data, epochs=10, learning_rate=0.01):
 
 # Example Usage (for testing purposes)
 if __name__ == '__main__':
-    vocab_size = 100
+    # Initialize tokenizer
+    tokenizer = SimpleTokenizer()
+
+    # Load and tokenize data from file
+    test_data_path = "../data/test_data.txt"
+    dummy_data = load_data_and_tokenize(test_data_path, tokenizer)
+
+    vocab_size = tokenizer.vocab_size
     node_dim = 32
     num_nodes = vocab_size
     sequence_prediction_capacity = 32
 
     model = BriLLM(vocab_size, node_dim, num_nodes, sequence_prediction_capacity)
 
-    # Load data from file
-    test_data_path = "../data/test_data.txt"
-    dummy_data = load_data(test_data_path)
-
     print("Starting training...")
     train_model(model, dummy_data, epochs=5)
 
-    # Save the trained model
+    # Save the trained model and tokenizer vocabulary
     torch.save(model.state_dict(), "brillm_model.pth")
-    print("Model saved to brillm_model.pth")
+    with open("tokenizer_vocab.txt", "w") as f:
+        for word in tokenizer.id_to_word:
+            f.write(word + "\n")
+    print("Model and tokenizer vocabulary saved.")
 
 
